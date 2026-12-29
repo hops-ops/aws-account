@@ -1,0 +1,25 @@
+# code: language=yaml
+# Observe an existing AWS account exactly as it is (the shape `hops scan` writes).
+# Observe-only: applying it reads AWS and changes nothing.
+#
+# metadata.name must be a Kubernetes name, so it is only a key. `forProvider`
+# states what the account has in AWS, replacing what the package would write:
+# - name: the AWS account name (default: metadata.name)
+# - tags: the exact tag set, nothing merged in ({} when the account has no tags)
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: Account
+metadata:
+  name: audit
+  namespace: hops
+spec:
+  externalName: "123456789012"
+  email: aws+audit@mycompany.com
+  parentId: ou-abc1-12345678
+  managementPolicies: ["Observe"]
+  providerConfigRef:
+    name: management-aws
+    kind: ProviderConfig
+  forProvider:
+    name: "Audit: Log Archive"
+    tags:
+      CostCenter: "1234"

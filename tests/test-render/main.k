@@ -724,6 +724,142 @@ _items = [
                 }
             ]
         }
+    },
+
+# =============================================================================
+# Importing an account as it is (Observe-only, no planned change)
+# metadata.name is a Kubernetes name; the AWS account name is free text.
+# forProvider states what AWS holds. Keys in parentheses are JMESPath
+# expressions: they pin that nothing else is set (assertResources alone is a
+# subset match on maps).
+# =============================================================================
+
+# Test: the AWS account name differs from the key
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-import-aws-name-differs-from-key"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "audit"
+                spec = {
+                    externalName: "123456789012"
+                    email: "aws+audit@example.com"
+                    parentId: "ou-abc1-12345678"
+                    managementPolicies: ["Observe"]
+                    forProvider: {name: "Audit: Log Archive #1"}
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata: {
+                        name: "audit"
+                        annotations: {"crossplane.io/external-name": "123456789012"}
+                    }
+                    spec: {
+                        managementPolicies: ["Observe"]
+                        forProvider: {
+                            name: "Audit: Log Archive #1"
+                            email: "aws+audit@example.com"
+                            parentId: "ou-abc1-12345678"
+                            # Tags were not stated: the defaults still apply
+                            tags: {
+                                "hops.ops.com.ai/managed": "true"
+                                "hops.ops.com.ai/account": "audit"
+                            }
+                            "(length(keys(tags)))": 2
+                            "(length(keys(@)))": 4
+                        }
+                    }
+                }
+            ]
+        }
+    },
+
+# Test: forProvider.tags is the exact tag set; spec.tags and the defaults are not merged in
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-import-exact-tags"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "audit"
+                spec = {
+                    externalName: "123456789012"
+                    email: "aws+audit@example.com"
+                    parentId: "r-root123"
+                    managementPolicies: ["Observe"]
+                    tags: {team: "platform"}
+                    forProvider: {
+                        name: "Audit"
+                        tags: {Owner: "Team: Security", CostCenter: "1234"}
+                    }
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "audit"
+                    spec.forProvider: {
+                        name: "Audit"
+                        email: "aws+audit@example.com"
+                        parentId: "r-root123"
+                        tags: {Owner: "Team: Security", CostCenter: "1234"}
+                        "(length(keys(tags)))": 2
+                        "(length(keys(@)))": 4
+                    }
+                }
+            ]
+        }
+    },
+
+# Test: forProvider.tags {} is a statement: the account has no tags
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-import-no-tags"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "audit"
+                spec = {
+                    externalName: "123456789012"
+                    email: "aws+audit@example.com"
+                    parentId: "r-root123"
+                    managementPolicies: ["Observe"]
+                    tags: {team: "platform"}
+                    forProvider: {tags: {}}
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "audit"
+                    spec.forProvider: {
+                        name: "audit"
+                        email: "aws+audit@example.com"
+                        parentId: "r-root123"
+                        "(length(keys(tags)))": 0
+                        "(length(keys(@)))": 4
+                    }
+                }
+            ]
+        }
     }
 ]
 

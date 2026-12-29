@@ -29,7 +29,8 @@ jobs:
         [
           { "example": "examples/accounts/standard.yaml" },
           { "example": "examples/accounts/standard.yaml", "observed_resources": "examples/test/mocks/observed-resources/standard/steps/1" },
-          { "example": "examples/accounts/import.yaml" }
+          { "example": "examples/accounts/import.yaml" },
+          { "example": "examples/accounts/scan-import.yaml" }
         ]
       api_path: apis/accounts
       error_on_missing_schemas: true

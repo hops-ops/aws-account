@@ -14,7 +14,8 @@ E2E_TESTS := $(wildcard tests/e2etest-*)
 EXAMPLES := \
     examples/accounts/standard.yaml:: \
     examples/accounts/standard.yaml::examples/test/mocks/observed-resources/standard/steps/1 \
-    examples/accounts/import.yaml::
+    examples/accounts/import.yaml:: \
+    examples/accounts/scan-import.yaml::
 
 clean:
 	rm -rf _output
