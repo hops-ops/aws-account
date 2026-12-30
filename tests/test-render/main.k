@@ -860,6 +860,104 @@ _items = [
                 }
             ]
         }
+    },
+
+# Test: an account name that YAML reads as a boolean stays the name
+# (the resource name, the AWS account name and the Usage's reference)
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-name-that-reads-as-a-boolean"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "true"
+                spec = {
+                    email: "true@example.com"
+                    parentId: "r-root123"
+                    policyAttachments: [
+                        "arn:aws:organizations::111111111111:policy/o-example/p-deny-root"
+                    ]
+                }
+            }
+            observedResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata: {
+                        name: "true"
+                        annotations: {
+                            "crossplane.io/composition-resource-name": "member-account"
+                        }
+                    }
+                    status: {
+                        conditions: [{type: "Ready", status: "True"}]
+                        atProvider: {id: "111222333444"}
+                    }
+                },
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "PolicyAttachment"
+                    metadata: {
+                        name: "true-p-deny-root"
+                        annotations: {
+                            "crossplane.io/composition-resource-name": "policy-attachment-p-deny-root"
+                        }
+                    }
+                    status: {
+                        conditions: [{type: "Ready", status: "True"}]
+                    }
+                }
+            ]
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "true"
+                    spec.forProvider.name: "true"
+                },
+                {
+                    apiVersion: "protection.crossplane.io/v1beta1"
+                    kind: "Usage"
+                    metadata.name: "true-delete-p-deny-root-before-account"
+                    spec.of: {
+                        kind: "Account"
+                        resourceRef.name: "true"
+                    }
+                }
+            ]
+        }
+    },
+
+# Test: an all-digit account name stays a string
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-name-that-reads-as-a-number"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "123456"
+                spec = {
+                    email: "digits@example.com"
+                    parentId: "r-root123"
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "123456"
+                    spec.forProvider.name: "123456"
+                }
+            ]
+        }
     }
 ]
 

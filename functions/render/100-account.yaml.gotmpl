@@ -4,7 +4,7 @@
 apiVersion: organizations.aws.m.upbound.io/v1beta1
 kind: Account
 metadata:
-  name: {{ $state.account.name }}
+  name: {{ $state.account.name | toJson }}
   labels: {{ $state.account.labels | toJson }}
   annotations:
     {{ setResourceNameAnnotation "member-account" }}
@@ -17,7 +17,7 @@ spec:
     name: {{ $state.account.providerConfig.name }}
     kind: {{ $state.account.providerConfig.kind }}
   forProvider:
-    name: {{ $state.account.name }}
+    name: {{ $state.account.name | toJson }}
     email: {{ $state.account.email }}
     parentId: {{ $state.account.parentId }}
     tags: {{ toYaml $state.account.tags | nindent 6 }}
