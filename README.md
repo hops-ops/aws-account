@@ -64,6 +64,34 @@ spec:
   managementPolicies: ["Create", "Observe", "Update", "LateInitialize"]
 ```
 
+### Observe an account exactly as it is
+
+By default the AWS account name is `metadata.name`, and the account gets the default tags
+(`hops.ops.com.ai/managed`, `hops.ops.com.ai/account`) merged with `spec.tags`. An existing
+account usually has neither: its name has capitals or spaces, and its tags are its own.
+`forProvider` states what AWS holds. Its keys overwrite what the package would write, and
+`tags` replaces the whole tag set (`{}` means the account has no tags):
+
+```yaml
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: Account
+metadata:
+  name: audit                   # a Kubernetes name: only a key
+  namespace: default
+spec:
+  externalName: "123456789012"
+  email: aws+audit@acme.example.com
+  parentId: ou-abc1-security
+  managementPolicies: ["Observe"]   # read it; never modify, move or close it
+  forProvider:
+    name: "Audit: Log Archive"      # the account name in AWS
+    tags:                           # exactly the tags in AWS
+      CostCenter: "1234"
+```
+
+`email` and `parentId` must be the account's own; `iamUserAccessToBilling` and
+`closeOnDeletion` are not read back from AWS, so leave them out of an import.
+
 ## Attach Service Control Policies
 
 SCPs restrict what actions accounts can perform - use them for guardrails:

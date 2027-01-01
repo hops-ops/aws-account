@@ -724,6 +724,240 @@ _items = [
                 }
             ]
         }
+    },
+
+# =============================================================================
+# Importing an account as it is (Observe-only, no planned change)
+# metadata.name is a Kubernetes name; the AWS account name is free text.
+# forProvider states what AWS holds. Keys in parentheses are JMESPath
+# expressions: they pin that nothing else is set (assertResources alone is a
+# subset match on maps).
+# =============================================================================
+
+# Test: the AWS account name differs from the key
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-import-aws-name-differs-from-key"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "audit"
+                spec = {
+                    externalName: "123456789012"
+                    email: "aws+audit@example.com"
+                    parentId: "ou-abc1-12345678"
+                    managementPolicies: ["Observe"]
+                    forProvider: {name: "Audit: Log Archive #1"}
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata: {
+                        name: "audit"
+                        annotations: {"crossplane.io/external-name": "123456789012"}
+                    }
+                    spec: {
+                        managementPolicies: ["Observe"]
+                        forProvider: {
+                            name: "Audit: Log Archive #1"
+                            email: "aws+audit@example.com"
+                            parentId: "ou-abc1-12345678"
+                            # Tags were not stated: the defaults still apply
+                            tags: {
+                                "hops.ops.com.ai/managed": "true"
+                                "hops.ops.com.ai/account": "audit"
+                            }
+                            "(length(keys(tags)))": 2
+                            "(length(keys(@)))": 4
+                        }
+                    }
+                }
+            ]
+        }
+    },
+
+# Test: forProvider.tags is the exact tag set; spec.tags and the defaults are not merged in
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-import-exact-tags"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "audit"
+                spec = {
+                    externalName: "123456789012"
+                    email: "aws+audit@example.com"
+                    parentId: "r-root123"
+                    managementPolicies: ["Observe"]
+                    tags: {team: "platform"}
+                    forProvider: {
+                        name: "Audit"
+                        tags: {Owner: "Team: Security", CostCenter: "1234"}
+                    }
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "audit"
+                    spec.forProvider: {
+                        name: "Audit"
+                        email: "aws+audit@example.com"
+                        parentId: "r-root123"
+                        tags: {Owner: "Team: Security", CostCenter: "1234"}
+                        "(length(keys(tags)))": 2
+                        "(length(keys(@)))": 4
+                    }
+                }
+            ]
+        }
+    },
+
+# Test: forProvider.tags {} is a statement: the account has no tags
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-import-no-tags"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "audit"
+                spec = {
+                    externalName: "123456789012"
+                    email: "aws+audit@example.com"
+                    parentId: "r-root123"
+                    managementPolicies: ["Observe"]
+                    tags: {team: "platform"}
+                    forProvider: {tags: {}}
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "audit"
+                    spec.forProvider: {
+                        name: "audit"
+                        email: "aws+audit@example.com"
+                        parentId: "r-root123"
+                        "(length(keys(tags)))": 0
+                        "(length(keys(@)))": 4
+                    }
+                }
+            ]
+        }
+    },
+
+# Test: an account name that YAML reads as a boolean stays the name
+# (the resource name, the AWS account name and the Usage's reference)
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-name-that-reads-as-a-boolean"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "true"
+                spec = {
+                    email: "true@example.com"
+                    parentId: "r-root123"
+                    policyAttachments: [
+                        "arn:aws:organizations::111111111111:policy/o-example/p-deny-root"
+                    ]
+                }
+            }
+            observedResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata: {
+                        name: "true"
+                        annotations: {
+                            "crossplane.io/composition-resource-name": "member-account"
+                        }
+                    }
+                    status: {
+                        conditions: [{type: "Ready", status: "True"}]
+                        atProvider: {id: "111222333444"}
+                    }
+                },
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "PolicyAttachment"
+                    metadata: {
+                        name: "true-p-deny-root"
+                        annotations: {
+                            "crossplane.io/composition-resource-name": "policy-attachment-p-deny-root"
+                        }
+                    }
+                    status: {
+                        conditions: [{type: "Ready", status: "True"}]
+                    }
+                }
+            ]
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "true"
+                    spec.forProvider.name: "true"
+                },
+                {
+                    apiVersion: "protection.crossplane.io/v1beta1"
+                    kind: "Usage"
+                    metadata.name: "true-delete-p-deny-root-before-account"
+                    spec.of: {
+                        kind: "Account"
+                        resourceRef.name: "true"
+                    }
+                }
+            ]
+        }
+    },
+
+# Test: an all-digit account name stays a string
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-name-that-reads-as-a-number"
+        spec = {
+            compositionPath: _composition
+            xrdPath: _xrd
+            timeoutSeconds: 180
+            validate: True
+            xr = {
+                apiVersion: "aws.hops.ops.com.ai/v1alpha1"
+                kind: "Account"
+                metadata.name: "123456"
+                spec = {
+                    email: "digits@example.com"
+                    parentId: "r-root123"
+                }
+            }
+            assertResources: [
+                {
+                    apiVersion: "organizations.aws.m.upbound.io/v1beta1"
+                    kind: "Account"
+                    metadata.name: "123456"
+                    spec.forProvider.name: "123456"
+                }
+            ]
+        }
     }
 ]
 

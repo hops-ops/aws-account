@@ -40,7 +40,7 @@ spec:
     apiVersion: organizations.aws.m.upbound.io/v1beta1
     kind: Account
     resourceRef:
-      name: {{ $state.account.name }}
+      name: {{ $state.account.name | toJson }}
 {{- end }}
 {{- end }}
 {{- end }}

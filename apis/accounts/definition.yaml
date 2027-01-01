@@ -80,7 +80,11 @@ spec:
                 x-kubernetes-preserve-unknown-fields: true
               forProvider:
                 type: object
-                description: Override any forProvider field on the Account resource. Keys here overwrite template defaults. See provider docs.
+                description: |
+                  Override any forProvider field on the Account resource. Keys here overwrite template defaults
+                  (tags replaces the whole tag set). See provider docs.
+                  Use it to import an account as it is: `name` for the AWS account name (default: metadata.name),
+                  `tags` for its exact tags ({} for none).
                 x-kubernetes-preserve-unknown-fields: true
           status:
             type: object
